@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
 
 namespace SoundSync.Mac.Controls;
 
@@ -16,10 +17,9 @@ public class SyncSlider : Slider
         set => SetValue(ResetValueProperty, value);
     }
 
-    private Grid?   _trackGrid;
-    private Border? _fillBorder;
-    private Grid?   _thumbGrid;
-    private bool    _dragging;
+    private Border?          _fillBorder;
+    private TranslateTransform? _thumbTranslate;
+    private bool             _dragging;
 
     public SyncSlider()
     {
@@ -37,9 +37,9 @@ public class SyncSlider : Slider
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _trackGrid  = e.NameScope.Find<Grid>("PART_TrackGrid");
-        _fillBorder = e.NameScope.Find<Border>("PART_Fill");
-        _thumbGrid  = e.NameScope.Find<Grid>("PART_Thumb");
+        _fillBorder     = e.NameScope.Find<Border>("PART_Fill");
+        var thumbGrid   = e.NameScope.Find<Grid>("PART_Thumb");
+        _thumbTranslate = thumbGrid?.RenderTransform as TranslateTransform;
         RefreshFill();
     }
 
@@ -61,13 +61,15 @@ public class SyncSlider : Slider
         var range = Maximum - Minimum;
         var ratio = range > 0 ? Math.Clamp((Value - Minimum) / range, 0, 1) : 0;
 
-        // Fill spans from left edge to thumb centre
+        // Fill: left-anchored border, Width grows from 0 to totalW
         if (_fillBorder != null)
             _fillBorder.Width = ratio * totalW;
 
-        // Thumb centre = ratio * totalW; element is 28px wide so left margin = centre - 14
-        if (_thumbGrid != null)
-            _thumbGrid.Margin = new Thickness(ratio * totalW - 14, 0, 0, 0);
+        // Thumb: laid out at x=0; TranslateTransform shifts it visually.
+        // Centre = ratio * totalW. Element is 28px wide → offset = centre - 14.
+        // At 0%: X=-14 (handle centre at left edge). At 100%: X=totalW-14 (right edge).
+        if (_thumbTranslate != null)
+            _thumbTranslate.X = ratio * totalW - 14;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -104,9 +106,9 @@ public class SyncSlider : Slider
 
     private void SetValueFromX(double x)
     {
-        // Overlay mode: track spans full slider width, no thumb padding offset needed
         var w = Bounds.Width;
         if (w <= 0) return;
+        // Overlay mode: track spans full width, pointer x maps directly to ratio
         var ratio = Math.Clamp(x / w, 0, 1);
         SetCurrentValue(ValueProperty, Minimum + ratio * (Maximum - Minimum));
     }

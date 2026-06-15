@@ -430,8 +430,9 @@
          MinHeight=44 gives the BoxShadow room to render unclipped.
     ═══════════════════════════════════════════════ -->
     <Style Selector="controls|SyncSlider">
-        <Setter Property="MinHeight" Value="44"/>
-        <Setter Property="Cursor"    Value="Hand"/>
+        <Setter Property="MinHeight"    Value="44"/>
+        <Setter Property="Cursor"       Value="Hand"/>
+        <Setter Property="ClipToBounds" Value="False"/>
         <Setter Property="Template">
             <ControlTemplate TargetType="Slider">
                 <Grid MinHeight="44" Background="Transparent" ClipToBounds="False">
@@ -442,11 +443,13 @@
                             Opacity="0.7"
                             VerticalAlignment="Center"/>
 
-                    <!-- Overlay grid: fill + thumb layered over the rail.
-                         No columns — both are Left-aligned, sized/positioned from code. -->
+                    <!-- Overlay grid: fill + thumb sit on top of the rail.
+                         Fill uses HorizontalAlignment=Left + Width from code.
+                         Thumb uses HorizontalAlignment=Left + TranslateTransform.X from code
+                         so its centre travels from x=0 (0%) to x=totalWidth (100%). -->
                     <Grid x:Name="PART_TrackGrid" VerticalAlignment="Center" ClipToBounds="False">
 
-                        <!-- Gradient fill: HorizontalAlignment=Left, Width set from code -->
+                        <!-- Gradient fill — Width set from code -->
                         <Border x:Name="PART_Fill" Height="4" CornerRadius="2"
                                 HorizontalAlignment="Left" VerticalAlignment="Center" Width="0">
                             <Border.Background>
@@ -457,12 +460,15 @@
                             </Border.Background>
                         </Border>
 
-                        <!-- Thumb: 28×44 hit zone (IsHitTestVisible=False — slider handles all input).
-                             Margin.Left set from code so centre = ratio * totalWidth,
-                             allowing the handle to reach both x=0 and x=totalWidth. -->
+                        <!-- Thumb: laid out at x=0, then TranslateTransform.X shifted from code.
+                             TranslateTransform is purely visual — no layout side-effects,
+                             allows negative offset so handle reaches the left edge at 0%. -->
                         <Grid x:Name="PART_Thumb" Width="28" Height="44"
                               HorizontalAlignment="Left" VerticalAlignment="Center"
                               IsHitTestVisible="False" ClipToBounds="False">
+                            <Grid.RenderTransform>
+                                <TranslateTransform X="0"/>
+                            </Grid.RenderTransform>
                             <Border x:Name="Handle"
                                     Width="4" Height="22"
                                     CornerRadius="2"
