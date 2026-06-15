@@ -7,7 +7,6 @@ namespace SoundSync.Mac.Controls;
 
 public class SyncSlider : Slider
 {
-    // Set this to enable double-click-to-reset behaviour (NaN = disabled)
     public static readonly StyledProperty<double> ResetValueProperty =
         AvaloniaProperty.Register<SyncSlider, double>(nameof(ResetValue), double.NaN);
 
@@ -19,11 +18,11 @@ public class SyncSlider : Slider
 
     private Grid?   _trackGrid;
     private Border? _fillBorder;
+    private Grid?   _thumbGrid;
     private bool    _dragging;
 
     public SyncSlider()
     {
-        // Prevent single/double tap events from bubbling to parent card/container handlers
         Tapped       += (_, e) => e.Handled = true;
         DoubleTapped += OnDoubleTapped;
     }
@@ -40,32 +39,35 @@ public class SyncSlider : Slider
         base.OnApplyTemplate(e);
         _trackGrid  = e.NameScope.Find<Grid>("PART_TrackGrid");
         _fillBorder = e.NameScope.Find<Border>("PART_Fill");
+        _thumbGrid  = e.NameScope.Find<Grid>("PART_Thumb");
         RefreshFill();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ValueProperty  ||
+        if (change.Property == ValueProperty   ||
             change.Property == MinimumProperty ||
-            change.Property == MaximumProperty)
+            change.Property == MaximumProperty ||
+            change.Property == BoundsProperty)
             RefreshFill();
     }
 
     private void RefreshFill()
     {
-        if (_trackGrid == null || _trackGrid.ColumnDefinitions.Count < 3) return;
+        var totalW = Bounds.Width;
+        if (totalW <= 0) return;
+
         var range = Maximum - Minimum;
         var ratio = range > 0 ? Math.Clamp((Value - Minimum) / range, 0, 1) : 0;
 
-        // Stars control thumb position (col0 = fill area, col1 = 28px thumb, col2 = empty)
-        _trackGrid.ColumnDefinitions[0].Width = new GridLength(ratio,     GridUnitType.Star);
-        _trackGrid.ColumnDefinitions[2].Width = new GridLength(1 - ratio, GridUnitType.Star);
-
-        // Fill spans col0+col1 (28px). A constant right margin of 14 (half thumb) makes
-        // the fill always end exactly at the thumb centre: col0_px + 28 − 14 = thumb_centre.
+        // Fill spans from left edge to thumb centre
         if (_fillBorder != null)
-            _fillBorder.Margin = new Thickness(0, 0, 14, 0);
+            _fillBorder.Width = ratio * totalW;
+
+        // Thumb centre = ratio * totalW; element is 28px wide so left margin = centre - 14
+        if (_thumbGrid != null)
+            _thumbGrid.Margin = new Thickness(ratio * totalW - 14, 0, 0, 0);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -102,13 +104,10 @@ public class SyncSlider : Slider
 
     private void SetValueFromX(double x)
     {
+        // Overlay mode: track spans full slider width, no thumb padding offset needed
         var w = Bounds.Width;
-        // The thumb column is 28px; offset by half (14px) so the thumb centre
-        // tracks the pointer exactly rather than jumping on first click.
-        const double thumbHalf = 14.0;
-        var trackW = w - thumbHalf * 2;
-        if (trackW <= 0) return;
-        var ratio = Math.Clamp((x - thumbHalf) / trackW, 0, 1);
+        if (w <= 0) return;
+        var ratio = Math.Clamp(x / w, 0, 1);
         SetCurrentValue(ValueProperty, Minimum + ratio * (Maximum - Minimum));
     }
 }

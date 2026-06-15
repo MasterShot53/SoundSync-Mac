@@ -424,35 +424,31 @@
     </Style>
 
     <!-- ═══════════════════════════════════════════════
-         SYNC SLIDER  (Track-free implementation)
-         3-column grid: [fill★] [thumb auto] [unfill★]
-         Column widths driven from SyncSlider.RefreshFill() in code,
-         bypassing all Avalonia 11 Track/TemplateBinding issues.
+         SYNC SLIDER  (overlay implementation)
+         Fill width + thumb Margin.Left driven from SyncSlider.RefreshFill().
+         Thumb centre travels x=0..totalWidth so handle reaches both edges.
+         MinHeight=44 gives the BoxShadow room to render unclipped.
     ═══════════════════════════════════════════════ -->
     <Style Selector="controls|SyncSlider">
-        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Cursor"    Value="Hand"/>
         <Setter Property="Template">
             <ControlTemplate TargetType="Slider">
-                <Grid MinHeight="34" Background="Transparent">
+                <Grid MinHeight="44" Background="Transparent" ClipToBounds="False">
 
-                    <!-- Full-width dark rail (always visible beneath fill) -->
+                    <!-- Full-width dark rail -->
                     <Border Height="4" CornerRadius="2"
                             Background="{StaticResource BrushElevated}"
                             Opacity="0.7"
                             VerticalAlignment="Center"/>
 
-                    <!-- Three-column track: [fill★] [thumb auto] [unfill★]  -->
-                    <Grid x:Name="PART_TrackGrid" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="0*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="1*"/>
-                        </Grid.ColumnDefinitions>
+                    <!-- Overlay grid: fill + thumb layered over the rail.
+                         No columns — both are Left-aligned, sized/positioned from code. -->
+                    <Grid x:Name="PART_TrackGrid" VerticalAlignment="Center" ClipToBounds="False">
 
-                        <!-- Gradient fill — spans col0+col1 so it can extend to thumb centre;
-                             right margin is adjusted in code to give fill_width = ratio * totalWidth -->
-                        <Border x:Name="PART_Fill" Grid.Column="0" Grid.ColumnSpan="2" Height="4" CornerRadius="2">
+                        <!-- Gradient fill: HorizontalAlignment=Left, Width set from code -->
+                        <Border x:Name="PART_Fill" Height="4" CornerRadius="2"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Width="0">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
                                     <GradientStop Color="#7B5FFF" Offset="0"/>
@@ -461,8 +457,12 @@
                             </Border.Background>
                         </Border>
 
-                        <!-- Thumb: 28×30 hit zone with 4×22 white bar (col 1) -->
-                        <Grid Grid.Column="1" Width="28" Height="30" Background="Transparent">
+                        <!-- Thumb: 28×44 hit zone (IsHitTestVisible=False — slider handles all input).
+                             Margin.Left set from code so centre = ratio * totalWidth,
+                             allowing the handle to reach both x=0 and x=totalWidth. -->
+                        <Grid x:Name="PART_Thumb" Width="28" Height="44"
+                              HorizontalAlignment="Left" VerticalAlignment="Center"
+                              IsHitTestVisible="False" ClipToBounds="False">
                             <Border x:Name="Handle"
                                     Width="4" Height="22"
                                     CornerRadius="2"
@@ -480,7 +480,6 @@
                             </Border>
                         </Grid>
 
-                        <!-- Col 2: empty — dark rail from background layer shows through -->
                     </Grid>
 
                 </Grid>
