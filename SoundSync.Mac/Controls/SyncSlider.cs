@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Media;
 
 namespace SoundSync.Mac.Controls;
 
@@ -17,14 +16,14 @@ public class SyncSlider : Slider
         set => SetValue(ResetValueProperty, value);
     }
 
-    private Border?             _fillBorder;
-    private TranslateTransform? _thumbTranslate;
-    private bool                _dragging;
+    private Grid? _trackGrid;
+    private bool  _dragging;
 
     public SyncSlider()
     {
-        // Local value overrides any Fluent theme style that might set this to true
+        // Override any Fluent theme values for these so the math is clean
         ClipToBounds = false;
+        Padding      = new Thickness(0);
 
         Tapped       += (_, e) => e.Handled = true;
         DoubleTapped += OnDoubleTapped;
@@ -40,17 +39,8 @@ public class SyncSlider : Slider
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _fillBorder     = e.NameScope.Find<Border>("PART_Fill");
-        var thumbGrid   = e.NameScope.Find<Grid>("PART_Thumb");
-        _thumbTranslate = thumbGrid?.RenderTransform as TranslateTransform;
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        var result = base.ArrangeOverride(finalSize);
-        // Called after layout completes — finalSize.Width is the true track width
-        RefreshFill(finalSize.Width);
-        return result;
+        _trackGrid = e.NameScope.Find<Grid>("PART_TrackGrid");
+        RefreshFill();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -59,25 +49,19 @@ public class SyncSlider : Slider
         if (change.Property == ValueProperty   ||
             change.Property == MinimumProperty ||
             change.Property == MaximumProperty)
-            RefreshFill(Bounds.Width);
+            RefreshFill();
     }
 
-    private void RefreshFill(double totalW)
+    private void RefreshFill()
     {
-        if (totalW <= 0) return;
-
+        if (_trackGrid == null || _trackGrid.ColumnDefinitions.Count < 3) return;
         var range = Maximum - Minimum;
         var ratio = range > 0 ? Math.Clamp((Value - Minimum) / range, 0, 1) : 0;
-
-        // Fill: left-anchored, Width grows from 0 → totalW as ratio goes 0 → 1
-        if (_fillBorder != null)
-            _fillBorder.Width = ratio * totalW;
-
-        // Thumb: laid out at x=0 (HorizontalAlignment=Left in XAML), then shifted
-        // visually via TranslateTransform. At 0%: X=-14 → handle centre at left edge.
-        // At 100%: X=totalW-14 → handle centre at right edge.
-        if (_thumbTranslate != null)
-            _thumbTranslate.X = ratio * totalW - 14;
+        // Col 0 (fill) and col 2 (unfill) are stars; col 1 stays 0px always.
+        // Avalonia's star layout places the col1 boundary at exactly ratio * totalWidth,
+        // so the thumb (Center-aligned in the 0px col) sits centred on that boundary.
+        _trackGrid.ColumnDefinitions[0].Width = new GridLength(ratio,     GridUnitType.Star);
+        _trackGrid.ColumnDefinitions[2].Width = new GridLength(1 - ratio, GridUnitType.Star);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -116,6 +100,7 @@ public class SyncSlider : Slider
     {
         var w = Bounds.Width;
         if (w <= 0) return;
+        // With Padding=0, Bounds.Width == track width; x maps directly to ratio
         var ratio = Math.Clamp(x / w, 0, 1);
         SetCurrentValue(ValueProperty, Minimum + ratio * (Maximum - Minimum));
     }
