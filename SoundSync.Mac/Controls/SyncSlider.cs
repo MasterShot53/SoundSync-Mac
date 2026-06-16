@@ -17,12 +17,15 @@ public class SyncSlider : Slider
         set => SetValue(ResetValueProperty, value);
     }
 
-    private Border?          _fillBorder;
+    private Border?             _fillBorder;
     private TranslateTransform? _thumbTranslate;
-    private bool             _dragging;
+    private bool                _dragging;
 
     public SyncSlider()
     {
+        // Local value overrides any Fluent theme style that might set this to true
+        ClipToBounds = false;
+
         Tapped       += (_, e) => e.Handled = true;
         DoubleTapped += OnDoubleTapped;
     }
@@ -40,7 +43,14 @@ public class SyncSlider : Slider
         _fillBorder     = e.NameScope.Find<Border>("PART_Fill");
         var thumbGrid   = e.NameScope.Find<Grid>("PART_Thumb");
         _thumbTranslate = thumbGrid?.RenderTransform as TranslateTransform;
-        RefreshFill();
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var result = base.ArrangeOverride(finalSize);
+        // Called after layout completes — finalSize.Width is the true track width
+        RefreshFill(finalSize.Width);
+        return result;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -48,26 +58,24 @@ public class SyncSlider : Slider
         base.OnPropertyChanged(change);
         if (change.Property == ValueProperty   ||
             change.Property == MinimumProperty ||
-            change.Property == MaximumProperty ||
-            change.Property == BoundsProperty)
-            RefreshFill();
+            change.Property == MaximumProperty)
+            RefreshFill(Bounds.Width);
     }
 
-    private void RefreshFill()
+    private void RefreshFill(double totalW)
     {
-        var totalW = Bounds.Width;
         if (totalW <= 0) return;
 
         var range = Maximum - Minimum;
         var ratio = range > 0 ? Math.Clamp((Value - Minimum) / range, 0, 1) : 0;
 
-        // Fill: left-anchored border, Width grows from 0 to totalW
+        // Fill: left-anchored, Width grows from 0 → totalW as ratio goes 0 → 1
         if (_fillBorder != null)
             _fillBorder.Width = ratio * totalW;
 
-        // Thumb: laid out at x=0; TranslateTransform shifts it visually.
-        // Centre = ratio * totalW. Element is 28px wide → offset = centre - 14.
-        // At 0%: X=-14 (handle centre at left edge). At 100%: X=totalW-14 (right edge).
+        // Thumb: laid out at x=0 (HorizontalAlignment=Left in XAML), then shifted
+        // visually via TranslateTransform. At 0%: X=-14 → handle centre at left edge.
+        // At 100%: X=totalW-14 → handle centre at right edge.
         if (_thumbTranslate != null)
             _thumbTranslate.X = ratio * totalW - 14;
     }
@@ -108,7 +116,6 @@ public class SyncSlider : Slider
     {
         var w = Bounds.Width;
         if (w <= 0) return;
-        // Overlay mode: track spans full width, pointer x maps directly to ratio
         var ratio = Math.Clamp(x / w, 0, 1);
         SetCurrentValue(ValueProperty, Minimum + ratio * (Maximum - Minimum));
     }
