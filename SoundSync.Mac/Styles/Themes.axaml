@@ -454,8 +454,9 @@
                             <ColumnDefinition Width="1*"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Fill spans col0; stretches to fill it naturally — no Width needed -->
-                        <Border x:Name="PART_Fill" Grid.Column="0" Height="4" CornerRadius="2">
+                        <!-- Fill spans col0; CornerRadius left-only so right edge is flat
+                             and visually aligns exactly with the handle centre. -->
+                        <Border x:Name="PART_Fill" Grid.Column="0" Height="4" CornerRadius="2,0,0,2">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
                                     <GradientStop Color="#7B5FFF" Offset="0"/>
@@ -464,11 +465,11 @@
                             </Border.Background>
                         </Border>
 
-                        <!-- Thumb in zero-width col1; Center alignment places the 28px element
-                             symmetrically around the col boundary = handle centre at ratio*totalW.
-                             At 0%: centre at x=0 (left edge). At 100%: centre at x=totalW (right edge). -->
+                        <!-- Thumb in zero-width col1; Left + Margin=-14 shifts 14px left of the
+                             column boundary so handle centre lands exactly at ratio*totalW. -->
                         <Grid x:Name="PART_Thumb" Grid.Column="1" Width="28" Height="44"
-                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              HorizontalAlignment="Left" VerticalAlignment="Center"
+                              Margin="-14,0,0,0"
                               IsHitTestVisible="False" ClipToBounds="False">
                             <Border x:Name="Handle"
                                     Width="4" Height="22"
